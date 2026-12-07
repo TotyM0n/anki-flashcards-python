@@ -159,18 +159,37 @@ def main(page: ft.Page):
     def on_import_click(e):
         raw = word_input.value.strip()
         if not raw:
+            status_text.value = "Сначала введите слово."
+            status_text.color = "#F87171"
+            page.update()
             return
-        status_text.value = "Загружаю перевод и транскрипцию..."
+
+        add_btn.disabled = True
+        status_text.value = "Ищу слово в словаре..."
         status_text.color = ACCENT_YELLOW
         page.update()
 
         info = get_word_info(raw)
-        full_translation = f"{info['phonetic']} — {info['translation']}" if info["phonetic"] else info["translation"]
-        add_word(info["word"], full_translation)
 
-        status_text.value = f"Сохранено: {info['word']}\n{full_translation}"
-        status_text.color = TEXT_MAIN
-        word_input.value = ""
+        if not info["found"]:
+            status_text.value = info["error"]
+            status_text.color = "#F87171"
+            add_btn.disabled = False
+            page.update()
+            return
+
+        full_translation = f"{info['phonetic']} — {info['translation']}" if info["phonetic"] else info["translation"]
+        is_added = add_word(info["word"], full_translation)
+
+        if is_added:
+            status_text.value = f"Добавлено: {info['word']}\n{full_translation}"
+            status_text.color = "#4ADE80"
+            word_input.value = ""
+        else:
+            status_text.value = f"Слово «{info['word']}» уже есть в вашей базе!"
+            status_text.color = ACCENT_YELLOW
+
+        add_btn.disabled = False
         page.update()
 
     add_btn = ft.Button(

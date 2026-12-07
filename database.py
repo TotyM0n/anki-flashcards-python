@@ -6,24 +6,34 @@ DB_NAME = "manki.db"
 
 def init_db():
     with sqlite3.connect(DB_NAME) as conn:
-        conn.execute(""" 
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS cards (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                word TEXT NOT NULL, 
+                word TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 translation TEXT NOT NULL,
                 due_date TEXT NOT NULL,
                 fsrs_data TEXT NOT NULL
             )
         """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_due_date ON cards(due_date)")
 
-def add_word(word: str, translation: str):
+def add_word(word: str, translation: str) -> bool:
+    clean_w = word.strip()
+    clean_t = translation.strip()
+    if not clean_w or not clean_t:
+        return False
+
     card_info = create_new_card()
-    with sqlite3.connect(DB_NAME) as conn:
-        conn.execute(
-            "INSERT INTO cards (word, translation, due_date, fsrs_data) VALUES (?, ?, ?, ?)",
-            (word.strip(), translation.strip(), card_info["due_date"], card_info["fsrs_data"])
-        )
-
+    try:
+        with sqlite3.connect(DB_NAME) as conn:
+            conn.execute(
+                "INSERT INTO cards (word, translation, due_date, fsrs_data) VALUES (?, ?, ?, ?)",
+                (clean_w, clean_t, card_info["due_date"], card_info["fsrs_data"])
+            )
+        return True
+    except sqlite3.IntegrityError:
+        # Слово с таким написанием уже существует в базе
+        return False
 
 def get_due_cards() -> list[dict]:
     now_str = datetime.now(timezone.utc).isoformat()
@@ -47,15 +57,3 @@ def review_word(card_id: int, rating_number: int):
             "UPDATE cards SET due_date = ?, fsrs_data = ? WHERE id = ?",
             (updated["due_date"], updated["fsrs_data"], card_id)
         )
-
-if __name__ == "__main__":
-    init_db()
-    add_word("ubiquitous", "вездесущий")
-    due = get_due_cards()
-    print(f"Карточек на сегодня: {len(due)}")
-
-    if due:
-        first_card = due[0]
-        print("Повторяем слово:", first_card["word"], "_", first_card["translation"])
-        review_word(first_card["id"], 3)
-        print(f"Осталось на сегодня после повторения: {len(get_due_cards())}")

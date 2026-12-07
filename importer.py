@@ -1,11 +1,25 @@
+import re
 import requests
 from urllib.parse import urlunparse
 
+def is_valid_english_word(text: str) -> bool:
+    """Проверяет, что строка состоит из английских букв (допускаются дефис, апостроф и пробел)."""
+    return bool(re.fullmatch(r"[a-zA-Z\s\-']+", text))
 
 def get_word_info(word: str) -> dict:
+    """
+    Ищет перевод и транскрипцию в Skyeng API.
+    Возвращает словарь с флагом found (True — найдено, False — мусор или нет в словаре).
+    """
     clean_word = word.strip().lower()
-    if not clean_word:
-        return {"word": "", "translation": "", "phonetic": ""}
+    if not clean_word or not is_valid_english_word(clean_word):
+        return {
+            "found": False,
+            "word": clean_word,
+            "translation": "",
+            "phonetic": "",
+            "error": "Введите корректное английское слово (только латиница)."
+        }
 
     translation = ""
     phonetic = ""
@@ -25,26 +39,36 @@ def get_word_info(word: str) -> dict:
                         trans_obj = first_meaning.get("translation", {})
                         translation = trans_obj.get("text", "")
                         break
-    except Exception as e:
-        print(f"Ошибка при загрузке '{clean_word}': {e}")
+        else:
+            return {
+                "found": False,
+                "word": clean_word,
+                "translation": "",
+                "phonetic": "",
+                "error": f"Сервер словаря недоступен (код {response.status_code})."
+            }
+    except Exception:
+        return {
+            "found": False,
+            "word": clean_word,
+            "translation": "",
+            "phonetic": "",
+            "error": "Ошибка сети. Проверьте подключение к интернету."
+        }
+
+    if not translation:
+        return {
+            "found": False,
+            "word": clean_word,
+            "translation": "",
+            "phonetic": "",
+            "error": f"Слово «{clean_word}» не найдено в словаре."
+        }
 
     return {
+        "found": True,
         "word": clean_word,
-        "translation": translation.lower() if translation else "Не найдено",
-        "phonetic": f"[{phonetic}]" if phonetic else ""
+        "translation": translation.lower(),
+        "phonetic": f"[{phonetic}]" if phonetic else "",
+        "error": ""
     }
-
-
-def import_word_list(raw_text: str) -> list[dict]:
-    results = []
-    for line in raw_text.strip().splitlines():
-        word = line.strip()
-        if word:
-            results.append(get_word_info(word))
-    return results
-
-
-if __name__ == "__main__":
-    print(get_word_info("serendipity"))
-    for item in import_word_list("resilience\neloquent\nalgorithm"):
-        print(f"{item['word']} {item['phonetic']} -> {item['translation']}")
