@@ -90,16 +90,19 @@ def main(page: ft.Page):
         return ft.Button(
             content=ft.Text(
                 label,
-                size=14,
+                size=12,
                 weight=ft.FontWeight.BOLD,
                 color=DARK_TEXT if is_primary else TEXT_MAIN,
+                max_lines=1,
+                no_wrap=True,
             ),
             bgcolor=ACCENT_YELLOW if is_primary else CARD_BG,
-            height=46,
+            height=44,
             expand=True,
             style=ft.ButtonStyle(
-                shape=ft.RoundedRectangleBorder(radius=12),
+                shape=ft.RoundedRectangleBorder(radius=10),
                 side=ft.BorderSide(1, ACCENT_YELLOW if is_primary else BORDER_COLOR),
+                padding=ft.Padding.symmetric(horizontal=4),
             ),
             on_click=lambda e: on_rate(rating_val),
         )
@@ -111,7 +114,7 @@ def main(page: ft.Page):
             make_rating_btn("Хорошо", 3, is_primary=True),
             make_rating_btn("Легко", 4),
         ],
-        spacing=8,
+        spacing=6,
         visible=False,
     )
 
@@ -133,7 +136,7 @@ def main(page: ft.Page):
                 border=ft.Border.all(1, BORDER_COLOR),
                 border_radius=20,
                 padding=28,
-                width=400,
+                expand = True,
                 height=280,
                 alignment=ft.Alignment.CENTER,
             ),
@@ -305,4 +308,5 @@ def main(page: ft.Page):
     page.add(header, study_view, add_view)
     load_next_card()
 
-ft.run(main, assets_dir="assets")
+#ft.run(main, assets_dir="assets")
+ft.run(main, assets_dir="assets", view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=8550)
