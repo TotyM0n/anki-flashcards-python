@@ -57,3 +57,30 @@ def review_word(card_id: int, rating_number: int):
             "UPDATE cards SET due_date = ?, fsrs_data = ? WHERE id = ?",
             (updated["due_date"], updated["fsrs_data"], card_id)
         )
+
+def add_words_bulk(pairs: list[tuple[str, str]]) -> tuple[int, int]:
+    if not pairs:
+        return 0, 0
+
+    added_count = 0
+    skipped_count = 0
+
+    with sqlite3.connect(DB_NAME) as conn:
+        for word, translation in pairs:
+            clean_w = word.strip()
+            clean_t = translation.strip()
+            if not clean_w or not clean_t:
+                continue
+
+            card_info = create_new_card()
+            try:
+                conn.execute(
+                    "INSERT INTO cards (word, translation, due_date, fsrs_data) VALUES (?, ?, ?, ?)",
+                    (clean_w, clean_t, card_info["due_date"], card_info["fsrs_data"])
+                )
+                added_count += 1
+            except sqlite3.IntegrityError:
+                skipped_count += 1
+
+    return added_count, skipped_count
+

@@ -72,3 +72,23 @@ def get_word_info(word: str) -> dict:
         "phonetic": f"[{phonetic}]" if phonetic else "",
         "error": ""
     }
+
+def parse_word_pack(raw_text: str) -> list[tuple[str, str]]:
+    parsed_pairs = []
+    separators = ["\t", ";", " — ", " - ", ":"]
+
+    for line in raw_text.strip().splitlines():
+        clean_line = line.strip()
+        if not clean_line or clean_line.startswith("#"):
+            continue
+
+        for sep in separators:
+            if sep in clean_line:
+                parts = clean_line.split(sep, 1)
+                word = parts[0].strip().lower()
+                translation = parts[1].strip().lower()
+                if word and translation and is_valid_english_word(word):
+                    parsed_pairs.append((word, translation))
+                break
+
+    return parsed_pairs

@@ -1,6 +1,6 @@
 import flet as ft
-from database import init_db, add_word, get_due_cards, review_word
-from importer import get_word_info
+from database import init_db, add_word, add_words_bulk, get_due_cards, review_word
+from importer import get_word_info, parse_word_pack
 
 BG_COLOR = "#141416"
 CARD_BG = "#1F1F24"
@@ -146,15 +146,14 @@ def main(page: ft.Page):
     )
 
     word_input = ft.TextField(
-        label="Английское слово",
+        label="Одно английское слово",
         hint_text="Например: serendipity",
         border_color=BORDER_COLOR,
         focused_border_color=ACCENT_YELLOW,
         cursor_color=ACCENT_YELLOW,
-        border_radius=12,
         width=360,
     )
-    status_text = ft.Text("", size=14, text_align=ft.TextAlign.CENTER)
+    status_text = ft.Text("", size=13, text_align=ft.TextAlign.CENTER)
 
     def on_import_click(e):
         raw = word_input.value.strip()
@@ -170,7 +169,6 @@ def main(page: ft.Page):
         page.update()
 
         info = get_word_info(raw)
-
         if not info["found"]:
             status_text.value = info["error"]
             status_text.color = "#F87171"
@@ -179,39 +177,85 @@ def main(page: ft.Page):
             return
 
         full_translation = f"{info['phonetic']} — {info['translation']}" if info["phonetic"] else info["translation"]
-        is_added = add_word(info["word"], full_translation)
-
-        if is_added:
+        if add_word(info["word"], full_translation):
             status_text.value = f"Добавлено: {info['word']}\n{full_translation}"
             status_text.color = "#4ADE80"
             word_input.value = ""
         else:
-            status_text.value = f"Слово «{info['word']}» уже есть в вашей базе!"
+            status_text.value = f"Слово «{info['word']}» уже есть в базе!"
             status_text.color = ACCENT_YELLOW
 
         add_btn.disabled = False
         page.update()
 
     add_btn = ft.Button(
-        content=ft.Text("Найти и добавить", size=16, weight=ft.FontWeight.BOLD, color=DARK_TEXT),
+        content=ft.Text("Найти и добавить", size=15, weight=ft.FontWeight.BOLD, color=DARK_TEXT),
         bgcolor=ACCENT_YELLOW,
         width=260,
-        height=50,
-        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14)),
+        height=44,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=12)),
         on_click=on_import_click,
+    )
+
+    # Поле для массовой вставки пака слов
+    pack_input = ft.TextField(
+        label="Вставить пак слов (слово - перевод)",
+        hint_text="apple - яблоко\nresilience - устойчивость\neloquent - красноречивый",
+        multiline=True,
+        min_lines=4,
+        max_lines=6,
+        border_color=BORDER_COLOR,
+        focused_border_color=ACCENT_YELLOW,
+        cursor_color=ACCENT_YELLOW,
+        width=360,
+    )
+
+    def on_pack_import_click(e):
+        raw_pack = pack_input.value.strip()
+        if not raw_pack:
+            status_text.value = "Вставьте список слов в формате: слово - перевод"
+            status_text.color = "#F87171"
+            page.update()
+            return
+
+        pairs = parse_word_pack(raw_pack)
+        if not pairs:
+            status_text.value = "Не удалось распознать пары. Используйте разделитель '-' или ';'"
+            status_text.color = "#F87171"
+            page.update()
+            return
+
+        added, skipped = add_words_bulk(pairs)
+        status_text.value = f"Загружено новых слов: {added} (пропущено дубликатов: {skipped})"
+        status_text.color = "#4ADE80" if added > 0 else ACCENT_YELLOW
+        if added > 0:
+            pack_input.value = ""
+        page.update()
+
+    pack_btn = ft.Button(
+        content=ft.Text("Импортировать пак", size=15, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
+        bgcolor=CARD_BG,
+        width=260,
+        height=44,
+        style=ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=12),
+            side=ft.BorderSide(1, ACCENT_YELLOW),
+        ),
+        on_click=on_pack_import_click,
     )
 
     add_view = ft.Column(
         controls=[
-            ft.Text("Импорт из словаря", size=22, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
-            ft.Text("Введите слово, перевод подтянется автоматически", size=13, color=TEXT_MUTED),
-            ft.Container(height=8),
+            ft.Text("Добавить слова", size=20, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
             word_input,
             add_btn,
+            ft.Divider(height=16, color=BORDER_COLOR),
+            pack_input,
+            pack_btn,
             status_text,
         ],
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        spacing=14,
+        spacing=10,
         visible=False,
     )
 
