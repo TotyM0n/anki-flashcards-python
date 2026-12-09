@@ -45,18 +45,32 @@ def get_due_cards() -> list[dict]:
         )
         return [dict(row) for row in cursor.fetchall()]
 
-def review_word(card_id: int, rating_number: int):
+def review_word(card_id: int, rating_number: int, retention: float = 0.90):
     with sqlite3.connect(DB_NAME) as conn:
         cursor = conn.execute("SELECT fsrs_data FROM cards WHERE id = ?", (card_id,))
         row = cursor.fetchone()
         if not row:
             return
 
-        updated = process_review(row[0], rating_number)
+        updated = process_review(row[0], rating_number, retention)
         conn.execute(
             "UPDATE cards SET due_date = ?, fsrs_data = ? WHERE id = ?",
             (updated["due_date"], updated["fsrs_data"], card_id)
         )
+
+def get_all_cards() -> list[dict]:
+    with sqlite3.connect(DB_NAME) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute("SELECT * FROM cards ORDER BY due_date ASC")
+        return [dict(row) for row in cursor.fetchall()]
+
+def get_stats() -> dict:
+    now_str = datetime.now(timezone.utc).isoformat()
+    with sqlite3.connect(DB_NAME) as conn:
+        total = conn.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+        due = conn.execute("SELECT COUNT(*) FROM cards WHERE due_date <= ?", (now_str,)).fetchone()[0]
+        return {"total": total, "due": due}
+
 
 def add_words_bulk(pairs: list[tuple[str, str]]) -> tuple[int, int]:
     if not pairs:

@@ -1,5 +1,5 @@
 import flet as ft
-from database import init_db, add_word, add_words_bulk, get_due_cards, review_word
+from database import init_db, add_word, add_words_bulk, get_due_cards, get_all_cards, get_stats, review_word
 from importer import get_word_info, parse_word_pack
 
 BG_COLOR = "#141416"
@@ -26,6 +26,9 @@ def main(page: ft.Page):
     due_cards = []
     current_card = None
     is_translation_shown = False
+    target_retention = 0.90
+    reverse_mode = False
+    cram_mode = False
 
     counter_text = ft.Text("", size=13, color=TEXT_MUTED, weight=ft.FontWeight.W_500)
     word_text = ft.Text(
@@ -42,31 +45,53 @@ def main(page: ft.Page):
         weight=ft.FontWeight.W_500,
         text_align=ft.TextAlign.CENTER,
     )
+    def toggle_cram_mode(enabled: bool, go_to_study: bool = False):
+        nonlocal cram_mode
+        cram_mode = enabled
+        cram_switch.value = enabled
+        exit_cram_btn.visible = enabled
+        if go_to_study and enabled:
+            page.navigation_bar.selected_index = 0
+            study_view.visible = True
+            add_view.visible = False
+            settings_view.visible = False
+        load_next_card()
+
+    exit_cram_btn = ft.TextButton(
+        content=ft.Text("Выйти", size=12, color=ACCENT_YELLOW),
+        visible=False,
+        on_click=lambda e: toggle_cram_mode(False),
+    )
 
     def load_next_card():
-        nonlocal due_cards, current_card, is_translation_shown
-        due_cards = get_due_cards()
+        nonlocal due_cards, current_card, is_translation_shown, cram_mode
+        due_cards = get_all_cards() if cram_mode else get_due_cards()
         is_translation_shown = False
         translation_text.value = ""
         rating_row.visible = False
 
         if due_cards:
             current_card = next(iter(due_cards))
-            word_text.value = current_card["word"]
-            counter_text.value = f"Карточек на сегодня: {len(due_cards)}"
+            # Если включён реверс-режим, показываем сначала перевод
+            word_text.value = current_card["translation"] if reverse_mode else current_card["word"]
+            mode_label = " (досрочно)" if cram_mode else ""
+            counter_text.value = f"В очереди{mode_label}: {len(due_cards)}"
             show_btn.visible = True
         else:
             current_card = None
-            word_text.value = "На сегодня всё!"
-            translation_text.value = "Отличная работа, все слова повторены."
-            counter_text.value = "0 карточек в очереди"
+            cram_mode = False
+            word_text.value = "Очередь пуста"
+            translation_text.value = "Все слова на сегодня повторены."
+            counter_text.value = "0 карточек"
             show_btn.visible = False
+            cram_switch.value = False
+            exit_cram_btn.visible = False
         page.update()
 
     def on_show_translation(e):
         nonlocal is_translation_shown
         if current_card and not is_translation_shown:
-            translation_text.value = current_card["translation"]
+            translation_text.value = current_card["word"] if reverse_mode else current_card["translation"]
             is_translation_shown = True
             show_btn.visible = False
             rating_row.visible = True
@@ -74,7 +99,7 @@ def main(page: ft.Page):
 
     def on_rate(rating_value: int):
         if current_card:
-            review_word(current_card["id"], rating_value)
+            review_word(current_card["id"], rating_value, target_retention)
             load_next_card()
 
     show_btn = ft.Button(
@@ -120,7 +145,12 @@ def main(page: ft.Page):
 
     study_view = ft.Column(
         controls=[
-            counter_text,
+            ft.Row(
+                controls=[counter_text, exit_cram_btn],
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=8,
+            ),
+
             ft.Container(
                 content=ft.Column(
                     controls=[
@@ -266,24 +296,21 @@ def main(page: ft.Page):
         index = e.control.selected_index
         study_view.visible = (index == 0)
         add_view.visible = (index == 1)
+        settings_view.visible = (index == 2)
         if index == 0:
             load_next_card()
+        elif index == 2:
+            refresh_stats()
         page.update()
 
     page.navigation_bar = ft.NavigationBar(
         bgcolor=CARD_BG,
         indicator_color=ACCENT_YELLOW,
         destinations=[
-            ft.NavigationBarDestination(
-                icon=ft.Icons.SCHOOL_OUTLINED,
-                selected_icon=ft.Icons.SCHOOL,
-                label="Учить",
-            ),
-            ft.NavigationBarDestination(
-                icon=ft.Icons.ADD_CIRCLE_OUTLINE,
-                selected_icon=ft.Icons.ADD_CIRCLE,
-                label="Добавить",
-            ),
+            ft.NavigationBarDestination(icon=ft.Icons.SCHOOL_OUTLINED, selected_icon=ft.Icons.SCHOOL, label="Учить"),
+            ft.NavigationBarDestination(icon=ft.Icons.ADD_CIRCLE_OUTLINE, selected_icon=ft.Icons.ADD_CIRCLE,
+                                        label="Добавить"),
+            ft.NavigationBarDestination(icon=ft.Icons.TUNE, selected_icon=ft.Icons.TUNE, label="Настройки"),
         ],
         on_change=on_nav_change,
     )
@@ -305,7 +332,93 @@ def main(page: ft.Page):
             padding=ft.Padding.only(top=4, bottom=8),
         )
 
-    page.add(header, study_view, add_view)
+    stat_total_text = ft.Text("0", size=24, weight=ft.FontWeight.BOLD, color=TEXT_MAIN)
+    stat_due_text = ft.Text("0", size=24, weight=ft.FontWeight.BOLD, color=ACCENT_YELLOW)
+    retention_label = ft.Text("Целевая запоминаемость FSRS: 90%", size=14, color=TEXT_MAIN)
+
+    def refresh_stats():
+        stats = get_stats()
+        stat_total_text.value = str(stats["total"])
+        stat_due_text.value = str(stats["due"])
+
+    def on_retention_change(e):
+        nonlocal target_retention
+        val = int(e.control.value)
+        target_retention = round(val / 100, 2)
+        retention_label.value = f"Целевая запоминаемость FSRS: {val}%"
+        page.update()
+
+    def on_reverse_toggle(e):
+        nonlocal reverse_mode
+        reverse_mode = e.control.value
+        load_next_card()
+
+    cram_switch = ft.Switch(
+        value=False,
+        active_color=ACCENT_YELLOW,
+        on_change=lambda e: toggle_cram_mode(e.control.value, go_to_study=e.control.value),
+    )
+
+    settings_view = ft.Column(
+        controls=[
+            ft.Text("Статистика и FSRS", size=20, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
+            ft.Row(
+                controls=[
+                    ft.Container(
+                        content=ft.Column([stat_total_text, ft.Text("Всего слов", size=12, color=TEXT_MUTED)],
+                                          horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                        bgcolor=CARD_BG, border=ft.Border.all(1, BORDER_COLOR), border_radius=14, padding=16,
+                        expand=True,
+                    ),
+                    ft.Container(
+                        content=ft.Column([stat_due_text, ft.Text("На сегодня", size=12, color=TEXT_MUTED)],
+                                          horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                        bgcolor=CARD_BG, border=ft.Border.all(1, BORDER_COLOR), border_radius=14, padding=16,
+                        expand=True,
+                    ),
+                ],
+                spacing=10,
+            ),
+            ft.Container(
+                content=ft.Column(
+                    controls=[
+                        retention_label,
+                        ft.Slider(min=80, max=97, divisions=17, value=90, active_color=ACCENT_YELLOW,
+                                  on_change=on_retention_change),
+                        ft.Text("Выше процент — чаще повторения и крепче память.", size=11, color=TEXT_MUTED),
+                    ],
+                    spacing=4,
+                ),
+                bgcolor=CARD_BG, border=ft.Border.all(1, BORDER_COLOR), border_radius=14, padding=16,
+            ),
+            ft.Container(
+                content=ft.Row(
+                    controls=[
+                        ft.Text("Обратный режим (RU → EN)", size=14, color=TEXT_MAIN),
+                        ft.Switch(value=False, active_color=ACCENT_YELLOW, on_change=on_reverse_toggle),
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
+                bgcolor=CARD_BG, border=ft.Border.all(1, BORDER_COLOR), border_radius=14, padding=14,
+            ),
+            ft.Container(
+                content=ft.Row(
+                    controls=[
+                        ft.Text("Досрочное повторение (все слова)", size=14, color=TEXT_MAIN),
+                        cram_switch,
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
+                bgcolor=CARD_BG, border=ft.Border.all(1, BORDER_COLOR), border_radius=14, padding=14,
+            ),
+
+        ],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=12,
+        visible=False,
+    )
+
+    page.add(header, study_view, add_view, settings_view)
     load_next_card()
 
 #ft.run(main, assets_dir="assets")

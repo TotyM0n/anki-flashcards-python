@@ -10,16 +10,18 @@ def create_new_card() -> dict:
         "fsrs_data": card.to_json()
     }
 
-def process_review(fsrs_data_json: str, rating_number: int) -> dict:
+def process_review(fsrs_data_json: str, rating_number: int, retention: float = 0.90) -> dict:
+    custom_scheduler = Scheduler(desired_retention=retention)
     card = Card.from_json(fsrs_data_json)
     rating = Rating(rating_number)
 
-    updated_card, _ = scheduler.review_card(card, rating)
+    updated_card, _ = custom_scheduler.review_card(card, rating)
 
     return {
         "due_date": updated_card.due.isoformat(),
         "fsrs_data": updated_card.to_json()
     }
+
 
 if __name__ == "__main__":
     new_card_info = create_new_card()
