@@ -29,6 +29,7 @@ def main(page: ft.Page):
     target_retention = 0.90
     reverse_mode = False
     cram_mode = False
+    current_lang = "en-ru"
 
     counter_text = ft.Text("", size=13, color=TEXT_MUTED, weight=ft.FontWeight.W_500)
     word_text = ft.Text(
@@ -65,7 +66,7 @@ def main(page: ft.Page):
 
     def load_next_card():
         nonlocal due_cards, current_card, is_translation_shown, cram_mode
-        due_cards = get_all_cards() if cram_mode else get_due_cards()
+        due_cards = get_all_cards(current_lang) if cram_mode else get_due_cards(current_lang)
         is_translation_shown = False
         translation_text.value = ""
         rating_row.visible = False
@@ -179,7 +180,7 @@ def main(page: ft.Page):
     )
 
     word_input = ft.TextField(
-        label="Одно английское слово",
+        label="Одно иностранное слово",
         hint_text="Например: serendipity",
         border_color=BORDER_COLOR,
         focused_border_color=ACCENT_YELLOW,
@@ -201,7 +202,7 @@ def main(page: ft.Page):
         status_text.color = ACCENT_YELLOW
         page.update()
 
-        info = get_word_info(raw)
+        info = get_word_info(raw, current_lang)
         if not info["found"]:
             status_text.value = info["error"]
             status_text.color = "#F87171"
@@ -210,7 +211,7 @@ def main(page: ft.Page):
             return
 
         full_translation = f"{info['phonetic']} — {info['translation']}" if info["phonetic"] else info["translation"]
-        if add_word(info["word"], full_translation):
+        if add_word(info["word"], full_translation, current_lang):
             status_text.value = f"Добавлено: {info['word']}\n{full_translation}"
             status_text.color = "#4ADE80"
             word_input.value = ""
@@ -251,14 +252,14 @@ def main(page: ft.Page):
             page.update()
             return
 
-        pairs = parse_word_pack(raw_pack)
+        pairs = parse_word_pack(raw_pack, current_lang)
         if not pairs:
             status_text.value = "Не удалось распознать пары. Используйте разделитель '-' или ';'"
             status_text.color = "#F87171"
             page.update()
             return
 
-        added, skipped = add_words_bulk(pairs)
+        added, skipped = add_words_bulk(pairs, current_lang)
         status_text.value = f"Загружено новых слов: {added} (пропущено дубликатов: {skipped})"
         status_text.color = "#4ADE80" if added > 0 else ACCENT_YELLOW
         if added > 0:
@@ -315,29 +316,56 @@ def main(page: ft.Page):
         on_change=on_nav_change,
     )
 
+    def on_lang_change(e):
+        nonlocal current_lang
+        current_lang = e.control.value
+        load_next_card()
+        refresh_stats()
+        page.update()
+
+    lang_dropdown = ft.Dropdown(
+        value="en-ru",
+        width=130,
+        text_size=13,
+        content_padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+        border_color=BORDER_COLOR,
+        focused_border_color=ACCENT_YELLOW,
+        options=[
+            ft.dropdown.Option("en-ru", "EN → RU"),
+            ft.dropdown.Option("de-ru", "DE → RU"),
+            ft.dropdown.Option("en-de", "EN → DE"),
+        ],
+        on_select=on_lang_change,
+    )
+
     header = ft.Container(
         content=ft.Row(
-                controls=[
-                    ft.Container(
-                        content=ft.Image(src="icon.png", width=42, height=42, fit=ft.BoxFit.COVER),
-                        border_radius=21,
-                        border=ft.Border.all(2, ACCENT_YELLOW),
-                        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                    ),
-                    ft.Text("Manki", size=26, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
-                ],
-                alignment=ft.MainAxisAlignment.CENTER,
-                spacing=12,
-            ),
-            padding=ft.Padding.only(top=4, bottom=8),
-        )
+            controls=[
+                ft.Row(
+                    controls=[
+                        ft.Container(
+                            content=ft.Image(src="icon.png", width=38, height=38, fit=ft.BoxFit.COVER),
+                            border_radius=19,
+                            border=ft.Border.all(2, ACCENT_YELLOW),
+                            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                        ),
+                        ft.Text("Manki", size=24, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
+                    ],
+                    spacing=10,
+                ),
+                lang_dropdown,
+            ],
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        ),
+        padding=ft.Padding.only(top=4, bottom=8),
+    )
 
     stat_total_text = ft.Text("0", size=24, weight=ft.FontWeight.BOLD, color=TEXT_MAIN)
     stat_due_text = ft.Text("0", size=24, weight=ft.FontWeight.BOLD, color=ACCENT_YELLOW)
     retention_label = ft.Text("Целевая запоминаемость FSRS: 90%", size=14, color=TEXT_MAIN)
 
     def refresh_stats():
-        stats = get_stats()
+        stats = get_stats(current_lang)
         stat_total_text.value = str(stats["total"])
         stat_due_text.value = str(stats["due"])
 
