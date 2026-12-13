@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from scheduler import create_new_card, process_review
 import os
 import sqlite3
@@ -70,12 +70,12 @@ def add_words_bulk(pairs: list[tuple[str, str]], lang: str = "en-ru") -> tuple[i
     return added_count, skipped_count
 
 def get_due_cards(lang: str = "en-ru") -> list[dict]:
-    now_str = datetime.now(timezone.utc).isoformat()
+    horizon_str = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
     with sqlite3.connect(DB_NAME) as conn:
         conn.row_factory = sqlite3.Row
         cursor = conn.execute(
             "SELECT * FROM cards WHERE lang = ? AND due_date <= ? ORDER BY due_date ASC",
-            (lang, now_str)
+            (lang, horizon_str)
         )
         return [dict(row) for row in cursor.fetchall()]
 

@@ -1,10 +1,11 @@
 import flet as ft
 import asyncio
+from scheduler import get_next_intervals
 from database import (
     init_db, add_word, add_words_bulk,
     get_due_cards, get_all_cards, get_stats,
     review_word, delete_word, delete_all_words_in_lang)
-from importer import get_word_info, parse_word_pack
+from importer import get_word_info, parse_word_pack, detect_pack_language
 
 BG_COLOR = "#141416"
 CARD_BG = "#1F1F24"
@@ -17,8 +18,8 @@ TEXT_MUTED = "#A1A1AA"
 def main(page: ft.Page):
     page.title = "Manki — Умные карточки"
     page.window.icon = "icon.png"
-    page.window.width = 440
-    page.window.height = 760
+    page.window.width = 390
+    page.window.height = 840
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = BG_COLOR
     page.padding = 20
@@ -98,6 +99,9 @@ def main(page: ft.Page):
         nonlocal is_translation_shown
         if current_card and not is_translation_shown:
             translation_text.value = current_card["word"] if reverse_mode else current_card["translation"]
+            intervals = get_next_intervals(current_card["fsrs_data"], target_retention)
+            for r_val in (1, 2, 3, 4):
+                btn_texts[r_val].value = intervals[r_val]
             is_translation_shown = True
             show_btn.visible = False
             rating_row.visible = True
@@ -117,18 +121,33 @@ def main(page: ft.Page):
         on_click=on_show_translation,
     )
 
+    btn_texts = {
+        1: ft.Text("1м", size=11, color=TEXT_MUTED, no_wrap=True),
+        2: ft.Text("6м", size=11, color=TEXT_MUTED, no_wrap=True),
+        3: ft.Text("10м", size=11, color=DARK_TEXT, no_wrap=True),
+        4: ft.Text("4д", size=11, color=TEXT_MUTED, no_wrap=True),
+    }
+
     def make_rating_btn(label: str, rating_val: int, is_primary: bool = False):
         return ft.Button(
-            content=ft.Text(
-                label,
-                size=12,
-                weight=ft.FontWeight.BOLD,
-                color=DARK_TEXT if is_primary else TEXT_MAIN,
-                max_lines=1,
-                no_wrap=True,
+            content=ft.Column(
+                controls=[
+                    ft.Text(
+                        label,
+                        size=12,
+                        weight=ft.FontWeight.BOLD,
+                        color=DARK_TEXT if is_primary else TEXT_MAIN,
+                        max_lines=1,
+                        no_wrap=True,
+                    ),
+                    btn_texts[rating_val],
+                ],
+                alignment=ft.MainAxisAlignment.CENTER,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=1,
             ),
             bgcolor=ACCENT_YELLOW if is_primary else CARD_BG,
-            height=44,
+            height=50,
             expand=True,
             style=ft.ButtonStyle(
                 shape=ft.RoundedRectangleBorder(radius=10),
@@ -283,6 +302,7 @@ def main(page: ft.Page):
     )
 
     async def on_pick_file_click(e):
+        nonlocal current_lang
         files = await file_picker.pick_files(
             allowed_extensions=["txt", "csv"],
             dialog_title="Выберите файл со словами"
@@ -307,15 +327,20 @@ def main(page: ft.Page):
                 with open(file_path, "r", encoding="cp1251") as f:
                     content = f.read()
 
-            pairs = parse_word_pack(content, current_lang)
-            if not pairs:
+            raw_pairs = parse_word_pack(content, "de-ru")
+            if not raw_pairs:
                 status_text.value = "В файле не найдено подходящих пар (формат: слово - перевод)."
                 status_text.color = "#F87171"
                 page.update()
                 return
 
-            added, skipped = add_words_bulk(pairs, current_lang)
-            status_text.value = f"Файл «{file_info.name}»: добавлено {added} слов (дубликатов: {skipped})"
+            detected_lang = detect_pack_language(raw_pairs, current_lang)
+            if detected_lang != current_lang:
+                current_lang = detected_lang
+                lang_dropdown.value = detected_lang
+
+            added, skipped = add_words_bulk(raw_pairs, current_lang)
+            status_text.value = f"[{current_lang.upper()}] Файл «{file_info.name}»: добавлено {added} (дублей: {skipped})"
             status_text.color = "#4ADE80" if added > 0 else ACCENT_YELLOW
             page.update()
 
@@ -328,10 +353,10 @@ def main(page: ft.Page):
         content=ft.Row(
             controls=[
                 ft.Icon(ft.Icons.UPLOAD_FILE, size=18, color=ACCENT_YELLOW),
-                ft.Text("Загрузить из файла (.txt / .csv)", size=14, weight=ft.FontWeight.W_500, color=TEXT_MAIN),
+                ft.Text("Из файла (.txt / .csv)", size=13, weight=ft.FontWeight.W_500, color=TEXT_MAIN),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
-            spacing=8,
+            spacing=6,
         ),
         bgcolor=CARD_BG,
         width=260,
@@ -398,9 +423,9 @@ def main(page: ft.Page):
 
     lang_dropdown = ft.Dropdown(
         value="en-ru",
-        width=130,
-        text_size=13,
-        content_padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+        width=148,
+        text_size=12,
+        content_padding=ft.Padding.symmetric(horizontal=8, vertical=2),
         border_color=BORDER_COLOR,
         focused_border_color=ACCENT_YELLOW,
         options=[
@@ -614,7 +639,16 @@ def main(page: ft.Page):
         visible=False,
     )
 
-    page.add(header, study_view, add_view, dict_view, settings_view)
+    page.add(
+        ft.SafeArea(
+            content=ft.Column(
+                controls=[header, study_view, add_view, dict_view, settings_view],
+                expand=True,
+            ),
+            expand=True,
+        )
+    )
+
     load_next_card()
 
 ft.run(main, assets_dir="assets")

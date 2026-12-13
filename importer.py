@@ -45,7 +45,6 @@ def get_word_info(word: str, lang_pair: str = "en-ru") -> dict:
             response = requests.get(url, headers=headers, timeout=6)
             if response.status_code == 200:
                 data = response.json()
-                # Извлекаем перевод из ответа [["привет", "de"]] или ["привет"]
                 if isinstance(data, list) and len(data) > 0:
                     first = next(iter(data))
                     raw_trans = next(iter(first)) if isinstance(first, list) else first
@@ -97,3 +96,33 @@ def parse_word_pack(raw_text: str, lang_pair: str = "en-ru") -> list[tuple[str, 
                 break
 
     return parsed_pairs
+
+def detect_pack_language(pairs: list[tuple[str, str]], fallback_lang: str = "en-ru") -> str:
+    if not pairs:
+        return fallback_lang
+
+    de_markers = ("ä", "ö", "ü", "ß", "sch", "tsch", "ung", "heit", "keit", "chen", "lein")
+    ru_pattern = re.compile(r"[а-яА-ЯёЁ]")
+
+    de_left_score = 0
+    de_right_score = 0
+    ru_right_score = 0
+
+    for word, trans in pairs[:40]:
+        w_low = word.lower()
+        t_low = trans.lower()
+
+        if any(m in w_low for m in de_markers):
+            de_left_score += 2
+        if any(m in t_low for m in de_markers):
+            de_right_score += 2
+        if ru_pattern.search(t_low):
+            ru_right_score += 1
+
+    if ru_right_score == 0 and de_right_score > 0:
+        return "en-de"
+    if de_left_score >= 2:
+        return "de-ru"
+
+    return fallback_lang
+
