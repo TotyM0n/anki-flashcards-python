@@ -1,4 +1,5 @@
 import flet as ft
+import asyncio
 from database import init_db, add_word, add_words_bulk, get_due_cards, get_all_cards, get_stats, review_word
 from importer import get_word_info, parse_word_pack
 
@@ -231,7 +232,6 @@ def main(page: ft.Page):
         on_click=on_import_click,
     )
 
-    # Поле для массовой вставки пака слов
     pack_input = ft.TextField(
         label="Вставить пак слов (слово - перевод)",
         hint_text="apple - яблоко\nresilience - устойчивость\neloquent - красноречивый",
@@ -278,6 +278,68 @@ def main(page: ft.Page):
         on_click=on_pack_import_click,
     )
 
+    async def on_pick_file_click(e):
+        files = await file_picker.pick_files(
+            allowed_extensions=["txt", "csv"],
+            dialog_title="Выберите файл со словами"
+        )
+        if not files:
+            return
+
+        file_info = next(iter(files))
+        file_path = file_info.path
+
+        if not file_path:
+            status_text.value = "Не удалось получить путь к файлу."
+            status_text.color = "#F87171"
+            page.update()
+            return
+
+        try:
+            try:
+                with open(file_path, "r", encoding="utf-8-sig") as f:
+                    content = f.read()
+            except UnicodeDecodeError:
+                with open(file_path, "r", encoding="cp1251") as f:
+                    content = f.read()
+
+            pairs = parse_word_pack(content, current_lang)
+            if not pairs:
+                status_text.value = "В файле не найдено подходящих пар (формат: слово - перевод)."
+                status_text.color = "#F87171"
+                page.update()
+                return
+
+            added, skipped = add_words_bulk(pairs, current_lang)
+            status_text.value = f"Файл «{file_info.name}»: добавлено {added} слов (дубликатов: {skipped})"
+            status_text.color = "#4ADE80" if added > 0 else ACCENT_YELLOW
+            page.update()
+
+        except Exception as ex:
+            status_text.value = f"Ошибка чтения файла: {ex}"
+            status_text.color = "#F87171"
+            page.update()
+
+    file_btn = ft.Button(
+        content=ft.Row(
+            controls=[
+                ft.Icon(ft.Icons.UPLOAD_FILE, size=18, color=ACCENT_YELLOW),
+                ft.Text("Загрузить из файла (.txt / .csv)", size=14, weight=ft.FontWeight.W_500, color=TEXT_MAIN),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=8,
+        ),
+        bgcolor=CARD_BG,
+        width=260,
+        height=44,
+        style=ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=12),
+            side=ft.BorderSide(1, BORDER_COLOR),
+        ),
+        on_click=on_pick_file_click,
+    )
+
+    file_picker = ft.FilePicker()
     add_view = ft.Column(
         controls=[
             ft.Text("Добавить слова", size=20, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
@@ -286,6 +348,7 @@ def main(page: ft.Page):
             ft.Divider(height=16, color=BORDER_COLOR),
             pack_input,
             pack_btn,
+            file_btn,
             status_text,
         ],
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -449,5 +512,5 @@ def main(page: ft.Page):
     page.add(header, study_view, add_view, settings_view)
     load_next_card()
 
-#ft.run(main, assets_dir="assets")
-ft.run(main, assets_dir="assets", view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=8550)
+ft.run(main, assets_dir="assets")
+# ft.run(main, assets_dir="assets", view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=8550)
