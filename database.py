@@ -100,3 +100,12 @@ def get_stats(lang: str = "en-ru") -> dict:
         total = conn.execute("SELECT COUNT(*) FROM cards WHERE lang = ?", (lang,)).fetchone()[0]
         due = conn.execute("SELECT COUNT(*) FROM cards WHERE lang = ? AND due_date <= ?", (lang, now_str)).fetchone()[0]
         return {"total": total, "due": due}
+
+def delete_word(card_id: int):
+    with sqlite3.connect(DB_NAME) as conn:
+        conn.execute("DELETE FROM cards WHERE id = ?", (card_id,))
+
+def delete_all_words_in_lang(lang: str = "en-ru"):
+    with sqlite3.connect(DB_NAME) as conn:
+        conn.execute("DELETE FROM cards WHERE lang = ?", (lang,))
+

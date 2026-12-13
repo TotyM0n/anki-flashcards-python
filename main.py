@@ -1,6 +1,9 @@
 import flet as ft
 import asyncio
-from database import init_db, add_word, add_words_bulk, get_due_cards, get_all_cards, get_stats, review_word
+from database import (
+    init_db, add_word, add_words_bulk,
+    get_due_cards, get_all_cards, get_stats,
+    review_word, delete_word, delete_all_words_in_lang)
 from importer import get_word_info, parse_word_pack
 
 BG_COLOR = "#141416"
@@ -57,6 +60,7 @@ def main(page: ft.Page):
             study_view.visible = True
             add_view.visible = False
             settings_view.visible = False
+            dict_view.visible = False
         load_next_card()
 
     exit_cram_btn = ft.TextButton(
@@ -360,10 +364,13 @@ def main(page: ft.Page):
         index = e.control.selected_index
         study_view.visible = (index == 0)
         add_view.visible = (index == 1)
-        settings_view.visible = (index == 2)
+        dict_view.visible = (index == 2)
+        settings_view.visible = (index == 3)
         if index == 0:
             load_next_card()
         elif index == 2:
+            refresh_dictionary()
+        elif index == 3:
             refresh_stats()
         page.update()
 
@@ -374,6 +381,8 @@ def main(page: ft.Page):
             ft.NavigationBarDestination(icon=ft.Icons.SCHOOL_OUTLINED, selected_icon=ft.Icons.SCHOOL, label="Учить"),
             ft.NavigationBarDestination(icon=ft.Icons.ADD_CIRCLE_OUTLINE, selected_icon=ft.Icons.ADD_CIRCLE,
                                         label="Добавить"),
+            ft.NavigationBarDestination(icon=ft.Icons.LIST_ALT_OUTLINED, selected_icon=ft.Icons.LIST_ALT,
+                                        label="Словарь"),
             ft.NavigationBarDestination(icon=ft.Icons.TUNE, selected_icon=ft.Icons.TUNE, label="Настройки"),
         ],
         on_change=on_nav_change,
@@ -385,6 +394,7 @@ def main(page: ft.Page):
         load_next_card()
         refresh_stats()
         page.update()
+        refresh_dictionary()
 
     lang_dropdown = ft.Dropdown(
         value="en-ru",
@@ -450,6 +460,101 @@ def main(page: ft.Page):
         on_change=lambda e: toggle_cram_mode(e.control.value, go_to_study=e.control.value),
     )
 
+    search_input = ft.TextField(
+        hint_text="Поиск слова или перевода...",
+        prefix_icon=ft.Icons.SEARCH,
+        border_color=BORDER_COLOR,
+        focused_border_color=ACCENT_YELLOW,
+        cursor_color=ACCENT_YELLOW,
+        on_change=lambda e: refresh_dictionary(),
+    )
+
+    words_list_col = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
+    dict_count_text = ft.Text("Слов в колоде: 0", size=12, color=TEXT_MUTED)
+
+    def on_delete_single(card_id: int):
+        delete_word(card_id)
+        refresh_dictionary()
+        refresh_stats()
+
+    def on_clear_deck(e):
+        delete_all_words_in_lang(current_lang)
+        refresh_dictionary()
+        refresh_stats()
+
+    def refresh_dictionary():
+        all_cards = get_all_cards(current_lang)
+        query = (search_input.value or "").strip().lower()
+        if query:
+            all_cards = [
+                c for c in all_cards
+                if query in c["word"].lower() or query in c["translation"].lower()
+            ]
+
+        dict_count_text.value = f"Найдено слов: {len(all_cards)}"
+        words_list_col.controls.clear()
+
+        if not all_cards:
+            words_list_col.controls.append(
+                ft.Container(
+                    content=ft.Text("Список пуст", color=TEXT_MUTED, size=14),
+                    alignment=ft.Alignment.CENTER,
+                    padding=20,
+                )
+            )
+        else:
+            for card in all_cards:
+                cid = card["id"]
+                words_list_col.controls.append(
+                    ft.Container(
+                        content=ft.Row(
+                            controls=[
+                                ft.Column(
+                                    controls=[
+                                        ft.Text(card["word"], size=15, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
+                                        ft.Text(card["translation"], size=12, color=TEXT_MUTED, max_lines=2),
+                                    ],
+                                    spacing=2,
+                                    expand=True,
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.DELETE_OUTLINE,
+                                    icon_color="#F87171",
+                                    tooltip="Удалить слово",
+                                    on_click=lambda e, card_id=cid: on_delete_single(card_id),
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
+                        bgcolor=CARD_BG,
+                        border=ft.Border.all(1, BORDER_COLOR),
+                        border_radius=12,
+                        padding=ft.Padding.symmetric(horizontal=14, vertical=8),
+                    )
+                )
+        page.update()
+
+    dict_view = ft.Column(
+        controls=[
+            ft.Row(
+                controls=[
+                    ft.Text("Словарь колоды", size=20, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
+                    ft.TextButton(
+                        content=ft.Text("Очистить всё", size=12, color="#F87171"),
+                        on_click=on_clear_deck,
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            search_input,
+            dict_count_text,
+            words_list_col,
+        ],
+        spacing=10,
+        expand=True,
+        visible=False,
+    )
+
     settings_view = ft.Column(
         controls=[
             ft.Text("Статистика и FSRS", size=20, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
@@ -509,7 +614,7 @@ def main(page: ft.Page):
         visible=False,
     )
 
-    page.add(header, study_view, add_view, settings_view)
+    page.add(header, study_view, add_view, dict_view, settings_view)
     load_next_card()
 
 ft.run(main, assets_dir="assets")
