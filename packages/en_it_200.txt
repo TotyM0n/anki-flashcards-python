@@ -1,0 +1,201 @@
+algorithm - алгоритм
+application - приложение
+architecture - архитектура
+array - массив
+authentication - аутентификация
+authorization - авторизация
+backend - серверная часть
+backup - резервная копия
+bandwidth - пропускная способность
+binary - двоичный
+bit - бит
+boolean - логический тип
+branch - ветка
+breakpoint - точка останова
+browser - браузер
+buffer - буфер
+bug - ошибка в коде
+build - сборка
+byte - байт
+cache - кэш
+callback - обратный вызов
+certificate - сертификат
+class - класс
+client - клиент
+cloud - облако
+cluster - кластер
+code - код
+commit - фиксация изменений
+compiler - компилятор
+component - компонент
+compression - сжатие
+concurrency - параллелизм
+condition - условие
+configuration - конфигурация
+connection - соединение
+console - консоль
+constant - константа
+container - контейнер
+cookie - файл куки
+core - ядро
+crash - сбой
+credentials - учётные данные
+cybersecurity - кибербезопасность
+cyberspace - киберпространство
+data - данные
+database - база данных
+debug - отладка
+debugger - отладчик
+declaration - объявление
+decryption - расшифровка
+default - по умолчанию
+dependency - зависимость
+deployment - развёртывание
+deprecated - устаревший
+developer - разработчик
+device - устройство
+directory - каталог
+disk - диск
+documentation - документация
+domain - домен
+download - загрузка
+driver - драйвер
+encryption - шифрование
+endpoint - конечная точка
+engine - движок
+entity - сущность
+environment - окружение
+error - ошибка
+event - событие
+exception - исключение
+execution - выполнение
+export - экспорт
+expression - выражение
+extension - расширение
+feature - функция
+field - поле
+file - файл
+firewall - межсетевой экран
+firmware - прошивка
+flag - флаг
+folder - папка
+framework - фреймворк
+frontend - клиентская часть
+function - функция
+gateway - шлюз
+hardware - аппаратное обеспечение
+hash - хэш
+header - заголовок
+host - хост
+hosting - хостинг
+icon - иконка
+identifier - идентификатор
+import - импорт
+index - индекс
+inheritance - наследование
+input - ввод
+instance - экземпляр
+integer - целое число
+integration - интеграция
+interface - интерфейс
+interpreter - интерпретатор
+iteration - итерация
+kernel - ядро системы
+key - ключ
+keyword - ключевое слово
+latency - задержка
+layer - слой
+layout - макет
+library - библиотека
+link - ссылка
+linux - линукс
+load - нагрузка
+localhost - локальный хост
+log - журнал событий
+logic - логика
+loop - цикл
+malware - вредоносное ПО
+memory - память
+merge - слияние
+metadata - метаданные
+method - метод
+microservice - микросервис
+middleware - промежуточное ПО
+migration - миграция
+module - модуль
+monitor - монитор
+network - сеть
+node - узел
+notification - уведомление
+null - пустое значение
+object - объект
+offline - автономный
+online - в сети
+operator - оператор
+optimization - оптимизация
+output - вывод
+overflow - переполнение
+package - пакет
+packet - сетевой пакет
+parameter - параметр
+parser - парсер
+password - пароль
+patch - исправление
+path - путь
+pattern - шаблон
+payload - полезная нагрузка
+performance - производительность
+permission - разрешение
+pixel - пиксель
+platform - платформа
+plugin - плагин
+pointer - указатель
+port - порт
+process - процесс
+production - рабочая среда
+profile - профиль
+programming - программирование
+project - проект
+protocol - протокол
+proxy - прокси
+query - запрос
+queue - очередь
+recursion - рекурсия
+refactoring - рефакторинг
+reference - ссылка
+regex - регулярное выражение
+release - выпуск
+repository - репозиторий
+request - запрос
+resolution - разрешение экрана
+resource - ресурс
+response - ответ
+root - корень
+router - маршрутизатор
+runtime - время выполнения
+sandbox - песочница
+scalability - масштабируемость
+script - скрипт
+search - поиск
+security - безопасность
+server - сервер
+session - сессия
+shell - оболочка
+shortcut - ярлык
+software - программное обеспечение
+source - исходный код
+stack - стек
+statement - инструкция
+storage - хранилище
+stream - поток
+string - строка
+structure - структура
+syntax - синтаксис
+system - система
+table - таблица
+tag - тег
+template - шаблон
+terminal - терминал
+thread - поток выполнения
+token - токен
+variable - переменная
