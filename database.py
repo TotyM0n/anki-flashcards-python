@@ -1,8 +1,15 @@
 import sqlite3
 from datetime import datetime, timezone
 from scheduler import create_new_card, process_review
+import os
+import sqlite3
+from datetime import datetime, timezone
+from scheduler import create_new_card, process_review
 
-DB_NAME = "manki.db"
+STORAGE_DIR = os.getenv("FLET_APP_STORAGE_DATA", ".")
+os.makedirs(STORAGE_DIR, exist_ok=True)
+DB_NAME = os.path.join(STORAGE_DIR, "manki.db")
+
 
 def init_db():
     with sqlite3.connect(DB_NAME) as conn:

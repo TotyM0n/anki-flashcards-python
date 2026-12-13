@@ -618,4 +618,3 @@ def main(page: ft.Page):
     load_next_card()
 
 ft.run(main, assets_dir="assets")
-# ft.run(main, assets_dir="assets", view=ft.AppView.WEB_BROWSER, host="0.0.0.0", port=8550)
