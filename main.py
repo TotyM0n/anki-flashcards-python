@@ -6,6 +6,9 @@ from database import (
     get_due_cards, get_all_cards, get_stats,
     review_word, delete_word, delete_all_words_in_lang)
 from importer import get_word_info, parse_word_pack, detect_pack_language
+from tts import get_audio_file
+import flet_audio as fta
+
 
 BG_COLOR = "#141416"
 CARD_BG = "#1F1F24"
@@ -37,6 +40,35 @@ def main(page: ft.Page):
     current_lang = "en-ru"
 
     counter_text = ft.Text("", size=13, color=TEXT_MUTED, weight=ft.FontWeight.W_500)
+
+    audio_player = fta.Audio(autoplay=False)
+
+    async def on_speak_click(e):
+        if not current_card:
+            return
+        foreign_word = current_card["word"]
+        speak_lang = current_lang
+        if current_lang == "en-de" and is_translation_shown:
+            foreign_word = current_card["translation"]
+            speak_lang = "de-ru"
+
+        try:
+            mp3_path = get_audio_file(foreign_word, speak_lang)
+            if mp3_path:
+                audio_player.src = mp3_path
+                audio_player.update()
+                await audio_player.play()
+        except Exception:
+            pass
+
+    speak_btn = ft.IconButton(
+        icon=ft.Icons.VOLUME_UP_ROUNDED,
+        icon_color=ACCENT_YELLOW,
+        icon_size=28,
+        tooltip="Прослушать произношение",
+        on_click=on_speak_click,
+    )
+
     word_text = ft.Text(
         "Загрузка...",
         size=34,
@@ -79,11 +111,11 @@ def main(page: ft.Page):
 
         if due_cards:
             current_card = next(iter(due_cards))
-            # Если включён реверс-режим, показываем сначала перевод
             word_text.value = current_card["translation"] if reverse_mode else current_card["word"]
             mode_label = " (досрочно)" if cram_mode else ""
             counter_text.value = f"В очереди{mode_label}: {len(due_cards)}"
             show_btn.visible = True
+            speak_btn.visible = True
         else:
             current_card = None
             cram_mode = False
@@ -93,6 +125,7 @@ def main(page: ft.Page):
             show_btn.visible = False
             cram_switch.value = False
             exit_cram_btn.visible = False
+            speak_btn.visible = False
         page.update()
 
     def on_show_translation(e):
@@ -179,6 +212,7 @@ def main(page: ft.Page):
             ft.Container(
                 content=ft.Column(
                     controls=[
+                        speak_btn,
                         word_text,
                         ft.Divider(height=1, color=BORDER_COLOR),
                         translation_text,
@@ -639,16 +673,58 @@ def main(page: ft.Page):
         visible=False,
     )
 
-    page.add(
-        ft.SafeArea(
-            content=ft.Column(
-                controls=[header, study_view, add_view, dict_view, settings_view],
-                expand=True,
-            ),
+    main_screen = ft.SafeArea(
+        content=ft.Column(
+            controls=[header, study_view, add_view, dict_view, settings_view],
             expand=True,
-        )
+        ),
+        expand=True,
     )
 
+    monkey_avatar = ft.Container(
+        content=ft.Image(src="icon.png", width=120, height=120, fit=ft.BoxFit.COVER),
+        border_radius=60,
+        border=ft.Border.all(3, ACCENT_YELLOW),
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        scale=0.5,
+        animate_scale=ft.Animation(500, ft.AnimationCurve.EASE_OUT_BACK),
+    )
+
+    splash_overlay = ft.Container(
+        content=ft.Column(
+            controls=[
+                monkey_avatar,
+                ft.Text("Manki", size=34, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
+                ft.Text("Давай учить слова!", size=14, color=ACCENT_YELLOW),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=12,
+        ),
+        alignment=ft.Alignment.CENTER,
+        bgcolor=BG_COLOR,
+        expand=True,
+        opacity=1.0,
+        animate_opacity=400,
+    )
+
+    page.navigation_bar.visible = False
+    page.padding = 0
+    page.add(ft.Stack([main_screen, splash_overlay], expand=True))
+
+    async def play_intro_animation():
+        await asyncio.sleep(0.05)
+        monkey_avatar.scale = 1.0
+        page.update()
+        await asyncio.sleep(0.9)
+        splash_overlay.opacity = 0.0
+        page.navigation_bar.visible = True
+        page.update()
+        await asyncio.sleep(0.4)
+        splash_overlay.visible = False
+        page.update()
+
     load_next_card()
+    page.run_task(play_intro_animation)
 
 ft.run(main, assets_dir="assets")

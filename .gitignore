@@ -220,4 +220,5 @@ __marimo__/
 .streamlit/secrets.toml
 *.db
 build/
+audio_cache/
 
