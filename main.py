@@ -4,7 +4,8 @@ from scheduler import get_next_intervals
 from database import (
     init_db, add_word, add_words_bulk,
     get_due_cards, get_all_cards, get_stats,
-    review_word, delete_word, delete_all_words_in_lang)
+    review_word, delete_word, delete_all_words_in_lang,
+    get_streak_info, register_study_activity)
 from importer import get_word_info, parse_word_pack, detect_pack_language
 from tts import get_audio_file
 import flet_audio as fta
@@ -69,6 +70,13 @@ def main(page: ft.Page):
         on_click=on_speak_click,
     )
 
+    victory_fire = ft.Icon(
+        ft.Icons.LOCAL_FIRE_DEPARTMENT_ROUNDED,
+        size=56,
+        color="#FF9600",
+        visible=False,
+    )
+
     word_text = ft.Text(
         "Загрузка...",
         size=34,
@@ -78,7 +86,7 @@ def main(page: ft.Page):
     )
     translation_text = ft.Text(
         "",
-        size=20,
+        size=22,
         color=ACCENT_YELLOW,
         weight=ft.FontWeight.W_500,
         text_align=ft.TextAlign.CENTER,
@@ -116,15 +124,17 @@ def main(page: ft.Page):
             counter_text.value = f"В очереди{mode_label}: {len(due_cards)}"
             show_btn.visible = True
             speak_btn.visible = True
+            victory_fire.visible = False
         else:
             current_card = None
             cram_mode = False
-            word_text.value = "Очередь пуста"
-            translation_text.value = "Все слова на сегодня повторены."
-            counter_text.value = "0 карточек"
-            show_btn.visible = False
             cram_switch.value = False
             exit_cram_btn.visible = False
+            victory_fire.visible = True
+            word_text.value = "Цель дня выполнена!"
+            translation_text.value = f"Ударный режим: {get_streak_info()['days']} дн. подряд 🔥"
+            counter_text.value = "0 карточек"
+            show_btn.visible = False
             speak_btn.visible = False
         page.update()
 
@@ -143,6 +153,8 @@ def main(page: ft.Page):
     def on_rate(rating_value: int):
         if current_card:
             review_word(current_card["id"], rating_value, target_retention)
+            register_study_activity()
+            refresh_streak_ui()
             load_next_card()
 
     show_btn = ft.Button(
@@ -213,6 +225,7 @@ def main(page: ft.Page):
                 content=ft.Column(
                     controls=[
                         speak_btn,
+                        victory_fire,
                         word_text,
                         ft.Divider(height=1, color=BORDER_COLOR),
                         translation_text,
@@ -226,7 +239,7 @@ def main(page: ft.Page):
                 border_radius=20,
                 padding=28,
                 expand = True,
-                height=280,
+                height=300,
                 alignment=ft.Alignment.CENTER,
             ),
             ft.Container(height=10),
@@ -470,6 +483,35 @@ def main(page: ft.Page):
         on_select=on_lang_change,
     )
 
+    streak_icon = ft.Icon(ft.Icons.LOCAL_FIRE_DEPARTMENT_ROUNDED, size=20, color=TEXT_MUTED)
+    streak_count_text = ft.Text("0", size=14, weight=ft.FontWeight.BOLD, color=TEXT_MUTED)
+
+    streak_badge = ft.Container(
+        content=ft.Row(
+            controls=[streak_icon, streak_count_text],
+            spacing=3,
+            alignment=ft.MainAxisAlignment.CENTER,
+        ),
+        bgcolor=CARD_BG,
+        border=ft.Border.all(1, BORDER_COLOR),
+        border_radius=12,
+        padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+        tooltip="Ударный режим (дней подряд)",
+    )
+
+    def refresh_streak_ui():
+        info = get_streak_info()
+        streak_count_text.value = str(info["days"])
+        if info["active_today"]:
+            streak_icon.color = "#FF9600"
+            streak_count_text.color = "#FF9600"
+            streak_badge.border = ft.Border.all(1, "#FF9600")
+        else:
+            streak_icon.color = TEXT_MUTED
+            streak_count_text.color = TEXT_MUTED
+            streak_badge.border = ft.Border.all(1, BORDER_COLOR)
+
+
     header = ft.Container(
         content=ft.Row(
             controls=[
@@ -485,7 +527,10 @@ def main(page: ft.Page):
                     ],
                     spacing=10,
                 ),
-                lang_dropdown,
+                ft.Row(
+                    controls=[streak_badge, lang_dropdown],
+                    spacing=6,
+                ),
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         ),
@@ -725,6 +770,7 @@ def main(page: ft.Page):
         page.update()
 
     load_next_card()
+    refresh_streak_ui()
     page.run_task(play_intro_animation)
 
 ft.run(main, assets_dir="assets")

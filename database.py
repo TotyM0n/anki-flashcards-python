@@ -3,7 +3,7 @@ from datetime import datetime, timezone, timedelta
 from scheduler import create_new_card, process_review
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from scheduler import create_new_card, process_review
 
 STORAGE_DIR = os.getenv("FLET_APP_STORAGE_DATA", ".")
@@ -25,6 +25,13 @@ def init_db():
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_lang_due ON cards(lang, due_date)")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS user_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        """)
+
 
 def add_word(word: str, translation: str, lang: str = "en-ru") -> bool:
     clean_w = word.strip()
@@ -115,4 +122,46 @@ def delete_word(card_id: int):
 def delete_all_words_in_lang(lang: str = "en-ru"):
     with sqlite3.connect(DB_NAME) as conn:
         conn.execute("DELETE FROM cards WHERE lang = ?", (lang,))
+
+def get_streak_info() -> dict:
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+
+    with sqlite3.connect(DB_NAME) as conn:
+        row_streak = conn.execute("SELECT value FROM user_meta WHERE key = 'streak_days'").fetchone()
+        row_date = conn.execute("SELECT value FROM user_meta WHERE key = 'last_study_date'").fetchone()
+
+        streak = int(row_streak[0]) if row_streak else 0
+        last_date_str = row_date[0] if row_date else ""
+
+        if not last_date_str:
+            return {"days": 0, "active_today": False}
+
+        last_date = date.fromisoformat(last_date_str)
+        if last_date == today:
+            return {"days": streak, "active_today": True}
+        elif last_date == yesterday:
+            return {"days": streak, "active_today": False}
+        else:
+            return {"days": 0, "active_today": False}
+
+def register_study_activity() -> dict:
+    today = date.today()
+    info = get_streak_info()
+
+    if info["active_today"]:
+        return info
+
+    new_days = info["days"] + 1
+    with sqlite3.connect(DB_NAME) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO user_meta (key, value) VALUES ('streak_days', ?)",
+            (str(new_days),)
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO user_meta (key, value) VALUES ('last_study_date', ?)",
+            (today.isoformat(),)
+        )
+
+    return {"days": new_days, "active_today": True}
 
