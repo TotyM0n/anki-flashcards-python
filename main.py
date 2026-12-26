@@ -9,6 +9,8 @@ from database import (
 from importer import get_word_info, parse_word_pack, detect_pack_language
 from tts import get_audio_file
 import flet_audio as fta
+from trainer import TrainerView
+
 
 
 BG_COLOR = "#141416"
@@ -99,6 +101,7 @@ def main(page: ft.Page):
         if go_to_study and enabled:
             page.navigation_bar.selected_index = 0
             study_view.visible = True
+            trainer_view.visible = False
             add_view.visible = False
             settings_view.visible = False
             dict_view.visible = False
@@ -432,17 +435,26 @@ def main(page: ft.Page):
         visible=False,
     )
 
+    trainer_view = TrainerView(
+        page=page,
+        audio_player=audio_player,
+        on_streak_update=lambda: refresh_streak_ui(),
+    )
+
     def on_nav_change(e):
         index = e.control.selected_index
         study_view.visible = (index == 0)
-        add_view.visible = (index == 1)
-        dict_view.visible = (index == 2)
-        settings_view.visible = (index == 3)
+        trainer_view.visible = (index == 1)
+        add_view.visible = (index == 2)
+        dict_view.visible = (index == 3)
+        settings_view.visible = (index == 4)
         if index == 0:
             load_next_card()
-        elif index == 2:
-            refresh_dictionary()
+        elif index == 1:
+            trainer_view.start_session(current_lang)
         elif index == 3:
+            refresh_dictionary()
+        elif index == 4:
             refresh_stats()
         page.update()
 
@@ -451,6 +463,8 @@ def main(page: ft.Page):
         indicator_color=ACCENT_YELLOW,
         destinations=[
             ft.NavigationBarDestination(icon=ft.Icons.SCHOOL_OUTLINED, selected_icon=ft.Icons.SCHOOL, label="Учить"),
+            ft.NavigationBarDestination(icon=ft.Icons.SPORTS_ESPORTS_OUTLINED, selected_icon=ft.Icons.SPORTS_ESPORTS,
+                                        label="Практика"),
             ft.NavigationBarDestination(icon=ft.Icons.ADD_CIRCLE_OUTLINE, selected_icon=ft.Icons.ADD_CIRCLE,
                                         label="Добавить"),
             ft.NavigationBarDestination(icon=ft.Icons.LIST_ALT_OUTLINED, selected_icon=ft.Icons.LIST_ALT,
@@ -465,6 +479,8 @@ def main(page: ft.Page):
         current_lang = e.control.value
         load_next_card()
         refresh_stats()
+        if trainer_view.visible:
+            trainer_view.start_session(current_lang)
         page.update()
         refresh_dictionary()
 
@@ -720,7 +736,7 @@ def main(page: ft.Page):
 
     main_screen = ft.SafeArea(
         content=ft.Column(
-            controls=[header, study_view, add_view, dict_view, settings_view],
+            controls=[header, study_view, trainer_view, add_view, dict_view, settings_view],
             expand=True,
         ),
         expand=True,
