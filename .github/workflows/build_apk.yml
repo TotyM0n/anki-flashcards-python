@@ -24,8 +24,19 @@ jobs:
       - name: Install Flet
         run: pip install flet
 
+      - name: Decode Android Keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > manki-release.jks
+
       - name: Build APK
-        run: flet build apk --product "Manki" --org "com.manki.app" --yes
+        run: >
+          flet build apk
+          --product "Manki"
+          --org "com.manki.app"
+          --android-signing-key-store manki-release.jks
+          --android-signing-key-store-password "${{ secrets.KEYSTORE_PASSWORD }}"
+          --android-signing-key-password "${{ secrets.KEYSTORE_PASSWORD }}"
+          --android-signing-key-alias "${{ secrets.KEY_ALIAS }}"
+          --yes
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
