@@ -11,6 +11,8 @@ from tts import get_audio_file
 import flet_audio as fta
 from trainer import TrainerView
 from updater import UpdateView, APP_VERSION
+import random
+
 
 
 
@@ -780,10 +782,77 @@ def main(page: ft.Page):
 
     update_view = UpdateView(page=page, on_back=close_update_screen)
 
+    garland_colors = ["#F87171", "#FDE047", "#4ADE80", "#60A5FA", "#F472B6"]
+    garland_bulbs = [
+        ft.Container(
+            width=10,
+            height=10,
+            border_radius=5,
+            bgcolor=garland_colors[i % len(garland_colors)],
+            shadow=ft.BoxShadow(blur_radius=8, color=garland_colors[i % len(garland_colors)]),
+            animate_opacity=400,
+        )
+        for i in range(14)
+    ]
+
+    garland_bar = ft.Row(
+        controls=garland_bulbs,
+        alignment=ft.MainAxisAlignment.SPACE_AROUND,
+    )
+
+    async def animate_garland():
+        step = 0
+        while True:
+            for idx, bulb in enumerate(garland_bulbs):
+                bulb.opacity = 1.0 if (idx + step) % 2 == 0 else 0.25
+            step += 1
+            try:
+                page.update()
+            except Exception:
+                break
+            await asyncio.sleep(0.6)
+
+    snowflakes = []
+    for _ in range(22):
+        flake = ft.Container(
+            content=ft.Text(
+                random.choice(["❄", "❅", "•"]),
+                size=random.randint(10, 18),
+                color=ft.Colors.with_opacity(random.uniform(0.25, 0.6), "#FFFFFF"),
+            ),
+            left=random.randint(10, 370),
+            top=random.randint(-40, 820),
+            animate_position=ft.Animation(850, ft.AnimationCurve.LINEAR),
+            data=random.randint(35, 65),
+        )
+        snowflakes.append(flake)
+
+    snow_layer = ft.Stack(
+        controls=snowflakes,
+        expand=True,
+    )
+
+    async def animate_snow():
+        while True:
+            for flake in snowflakes:
+                if flake.top > 840:
+                    flake.animate_position = 0
+                    flake.top = -25
+                    flake.left = random.randint(10, 370)
+                else:
+                    # Включаем плавное скольжение вниз на 60/120 FPS
+                    flake.animate_position = ft.Animation(850, ft.AnimationCurve.LINEAR)
+                    flake.top += flake.data
+                    flake.left += random.randint(-12, 12)
+            try:
+                snow_layer.update()
+            except Exception:
+                break
+            await asyncio.sleep(0.8)
 
     main_screen = ft.SafeArea(
         content=ft.Column(
-            controls=[header, study_view, trainer_view, add_view, dict_view, settings_view, update_view],
+            controls=[garland_bar, header, study_view, trainer_view, add_view, dict_view, settings_view, update_view],
             expand=True,
         ),
         expand=True,
@@ -803,7 +872,7 @@ def main(page: ft.Page):
             controls=[
                 monkey_avatar,
                 ft.Text("Manki", size=34, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
-                ft.Text("Давай учить слова!", size=14, color=ACCENT_YELLOW),
+                ft.Text("С Новым годом! Учим слова 🎄✨", size=14, color=ACCENT_YELLOW),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -818,7 +887,7 @@ def main(page: ft.Page):
 
     page.navigation_bar.visible = False
     page.padding = 0
-    page.add(ft.Stack([main_screen, splash_overlay], expand=True))
+    page.add(ft.Stack([snow_layer, main_screen, splash_overlay], expand=True))
 
     async def play_intro_animation():
         await asyncio.sleep(0.05)
@@ -875,5 +944,7 @@ def main(page: ft.Page):
     load_next_card()
     refresh_streak_ui()
     page.run_task(play_intro_animation)
+    page.run_task(animate_garland)
+    page.run_task(animate_snow)
 
 ft.run(main, assets_dir="assets")

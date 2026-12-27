@@ -44,7 +44,7 @@ class TrainerView(ft.Column):
             icon_color=ACCENT_YELLOW,
             icon_size=20,
             tooltip="Начать заново",
-            on_click=lambda _: self.start_session(self.current_lang),
+            on_click=lambda _: self.start_session(self.current_lang, force=True),
         )
 
 
@@ -127,13 +127,18 @@ class TrainerView(ft.Column):
         except Exception:
             pass
 
-    def start_session(self, lang: str):
+    def start_session(self, lang: str, force: bool = False):
+        if not force and self.current_lang == lang and len(self.session_cards) > 0:
+            self._page.update()
+            return
+
         self.current_lang = lang
         self.all_cards = get_all_cards(lang)
         self.stats_container.visible = False
         self.game_container.visible = True
 
         if len(self.all_cards) < 4:
+            self.session_cards = []
             self.progress_text.value = "Недостаточно слов"
             self.task_hint.value = "Внимание"
             self.speak_btn.visible = False
@@ -306,7 +311,7 @@ class TrainerView(ft.Column):
                         width=240,
                         height=48,
                         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14)),
-                        on_click=lambda _: self.start_session(self.current_lang),
+                        on_click=lambda _: self.start_session(self.current_lang, force=True),
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,

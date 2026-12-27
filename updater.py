@@ -4,7 +4,7 @@ import asyncio
 import flet as ft
 
 GITHUB_REPO = "TotyM0n/anki-flashcards-python"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 
 BG_COLOR = "#141416"
 CARD_BG = "#1F1F24"
