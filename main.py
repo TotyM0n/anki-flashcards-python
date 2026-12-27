@@ -10,6 +10,8 @@ from importer import get_word_info, parse_word_pack, detect_pack_language
 from tts import get_audio_file
 import flet_audio as fta
 from trainer import TrainerView
+from updater import UpdateView, APP_VERSION
+
 
 
 
@@ -727,16 +729,61 @@ def main(page: ft.Page):
                 ),
                 bgcolor=CARD_BG, border=ft.Border.all(1, BORDER_COLOR), border_radius=14, padding=14,
             ),
-
+            ft.Container(
+                content=ft.Row(
+                    controls=[
+                        ft.Row(
+                            controls=[
+                                ft.Icon(ft.Icons.SYSTEM_UPDATE_ROUNDED, color=ACCENT_YELLOW, size=20),
+                                ft.Text(f"Обновление приложения (v{APP_VERSION})", size=14, color=TEXT_MAIN),
+                            ],
+                            spacing=10,
+                        ),
+                        ft.Icon(ft.Icons.CHEVRON_RIGHT_ROUNDED, color=TEXT_MUTED),
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
+                bgcolor=CARD_BG,
+                border=ft.Border.all(1, BORDER_COLOR),
+                border_radius=14,
+                padding=14,
+                on_click=lambda e: open_update_screen(),
+            ),
         ],
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         spacing=12,
         visible=False,
     )
 
+    def open_update_screen(e=None):
+        header.visible = False
+        study_view.visible = False
+        trainer_view.visible = False
+        add_view.visible = False
+        dict_view.visible = False
+        settings_view.visible = False
+        update_view.visible = True
+        page.navigation_bar.visible = False
+        page.update()
+
+    def close_update_screen():
+        update_view.visible = False
+        header.visible = True
+        page.navigation_bar.visible = True
+        idx = page.navigation_bar.selected_index or 0
+        study_view.visible = (idx == 0)
+        trainer_view.visible = (idx == 1)
+        add_view.visible = (idx == 2)
+        dict_view.visible = (idx == 3)
+        settings_view.visible = (idx == 4)
+        page.update()
+
+    update_view = UpdateView(page=page, on_back=close_update_screen)
+
+
     main_screen = ft.SafeArea(
         content=ft.Column(
-            controls=[header, study_view, trainer_view, add_view, dict_view, settings_view],
+            controls=[header, study_view, trainer_view, add_view, dict_view, settings_view, update_view],
             expand=True,
         ),
         expand=True,
@@ -784,6 +831,46 @@ def main(page: ft.Page):
         await asyncio.sleep(0.4)
         splash_overlay.visible = False
         page.update()
+        has_update = await update_view.check_updates(show_feedback=False)
+        if has_update and update_view.latest_release:
+            rel = update_view.latest_release
+
+            def go_to_update(e):
+                update_dialog.open = False
+                open_update_screen()
+
+            def close_dialog(e):
+                update_dialog.open = False
+                page.update()
+
+            update_dialog = ft.AlertDialog(
+                modal=True,
+                bgcolor=CARD_BG,
+                title=ft.Row(
+                    controls=[
+                        ft.Icon(ft.Icons.NEW_RELEASES_ROUNDED, color=ACCENT_YELLOW),
+                        ft.Text(f"Доступна v{rel['version']}!", size=18, weight=ft.FontWeight.BOLD, color=TEXT_MAIN),
+                    ],
+                    spacing=8,
+                ),
+                content=ft.Text(
+                    f"Вышло обновление Manki:\n\n{rel['body'][:220]}",
+                    size=13,
+                    color=TEXT_MUTED,
+                ),
+                actions=[
+                    ft.TextButton(content=ft.Text("Позже", color=TEXT_MUTED), on_click=close_dialog),
+                    ft.Button(
+                        content=ft.Text("Обновить", weight=ft.FontWeight.BOLD, color=DARK_TEXT),
+                        bgcolor=ACCENT_YELLOW,
+                        on_click=go_to_update,
+                    ),
+                ],
+                actions_alignment=ft.MainAxisAlignment.END,
+            )
+            page.overlay.append(update_dialog)
+            update_dialog.open = True
+            page.update()
 
     load_next_card()
     refresh_streak_ui()
