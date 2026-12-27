@@ -221,4 +221,6 @@ __marimo__/
 *.db
 build/
 audio_cache/
+*.jks
+
 
